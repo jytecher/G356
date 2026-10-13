@@ -30,7 +30,7 @@ G356 是 JYTech 自主研发的六轴 AHRS 陀螺仪模块，内部集成三轴�
 
 SPI 模式为 Mode 0，示例配置为 1.3125MHz（APB2=84MHz/64，低于 2MHz 参考频率）。G356 每次 CS 拉低后主机连续读取当前格式的完整帧，并在 SPI 完全空闲后再释放 CS。
 
-`SPI1_G356_ReadFrame()` 在一次 CS 事务中先读取 Type/Length，再读完对应的 48/56/72 字节帧；`SPI1_G356_ReadPacket()` 保留给需要指定固定帧长的旧项目。
+`SPI1_G356_ReadFrame()` 在一次 CS 事务中先读取 Type/Length，再读完对应的普通或时间遥测帧；`SPI1_G356_ReadPacket()` 保留给需要指定固定帧长的旧项目。
 
 ## 56 字节兼容帧
 
@@ -56,3 +56,18 @@ SPI 模式为 Mode 0，示例配置为 1.3125MHz（APB2=84MHz/64，低于 2MHz �
 - `USER/main.c`：168MHz HSI PLL 时钟、外设初始化、周期读取和打印。
 
 Keil 中打开 `Standard.uvprojx` 即可编译。
+
+
+## 2026-10-13 发布更新
+
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+
+- 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
+- 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。
+- 模块支持 SPI 应用层配置与查询；各 MCU 工程保留遥测接收演示，双向命令参考 SDK 的 `g356_spi.h` 与 `SPI_Command/spi_app_client.py`。Bootloader 升级仍走 UART。
+- 最新解析与数据结构采用 `g356_wire.h`，复制平台驱动时须一起复制；缓冲区使用 `G356_MAX_FRAME_SIZE`（92），普通字段检查 `valid_fields`，时间字段检查 `has_sample_time`。
+- 时间格式由上位机“基础配置 → 遥测帧格式”选择；没有独立模式开关。仅含四元数时 Euler/Accel 等字段不存在，不能继续把它们当有效数据。
+- 新固件使用单发；旧固件双发仅用于兼容，动作可能执行两次。上位机按设备能力选择单发或双发。
+- SPI 新命令首次联调从 100kHz 开始，CS 高电平至少 100µs、CS 拉低后至少 100µs；时间应答读取留至少 1ms。工程原有 1.3125/2MHz 是参考配置，须在客户板上验证。CS 高电平时停止 SCLK。
+
+完整线协议与时间交换：[G356 公开通信协议](../../../PROTOCOL.md)。移植入口：[G356 SDK](../../../G356_SDK/README.md)。

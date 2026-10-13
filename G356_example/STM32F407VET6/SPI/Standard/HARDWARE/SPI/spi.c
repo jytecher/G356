@@ -123,9 +123,7 @@ uint8_t SPI1_G356_ReadFrame(uint8_t *buf, uint16_t *len)
 
     frame_size = (uint16_t)buf[3] + 2u;
     if (buf[0] != 0xAA || buf[1] != 0x55 ||
-        !((frame_size == G356_COMMON_FRAME_SIZE && buf[2] == 0x04) ||
-          (frame_size == G356_LEGACY_FRAME_SIZE && buf[2] == 0x02) ||
-          (frame_size == G356_QUATERNION_FRAME_SIZE && buf[2] == 0x03))) {
+        !G356_WireSize(buf[2], buf[3])) {
         /* Keep CS low through the largest supported frame before retrying. */
         for (i = 4u; i < G356_MAX_FRAME_SIZE; ++i) {
             (void)SPI1_ReadWriteByte(0xFF);

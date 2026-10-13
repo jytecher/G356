@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "g356_config.h"
+#include "g356_wire.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -14,7 +15,7 @@ extern "C" {
 #define G356_COMMON_FRAME_SIZE       48u
 #define G356_QUATERNION_FRAME_SIZE   72u
 #define G356_QUAT_ONLY_FRAME_SIZE     22u
-#define G356_MAX_FRAME_SIZE          G356_QUATERNION_FRAME_SIZE
+#define G356_MAX_FRAME_SIZE          G356_WIRE_MAX_SIZE
 /* Legacy alias retained so existing applications stay source-compatible. */
 #define G356_FRAME_SIZE              G356_LEGACY_FRAME_SIZE
 #define G356_FIXED_CMD_SIZE           7u
@@ -44,30 +45,7 @@ extern "C" {
 #define G356_GYRO_LSB_PER_DPS      8.2f
 #define G356_TEMP_LSB_PER_DEGC     100.0f
 
-typedef struct {
-    uint8_t valid_fields;
-    float accel_x;
-    float accel_y;
-    float accel_z;
-    float gyro_x;
-    float gyro_y;
-    float gyro_z;
-    float roll;
-    float pitch;
-    float yaw;
-    float temp;
-    float raw_accel_x;
-    float raw_accel_y;
-    float raw_accel_z;
-    float raw_gyro_x;
-    float raw_gyro_y;
-    float raw_gyro_z;
-    float quat_w;
-    float quat_x;
-    float quat_y;
-    float quat_z;
-    bool has_quaternion;
-} G356_Data_t;
+typedef G356_WireData G356_Data_t;
 
 typedef enum {
     G356_RESULT_NONE = 0,
@@ -88,6 +66,12 @@ typedef enum {
     G356_CMD_SET_ODR_DIVIDER     = 0x20,
     G356_CMD_SET_TELEMETRY_FORMAT = 0x26,
     G356_CMD_SET_TELEMETRY_FIELDS = 0x27,
+    G356_CMD_READ_CONFIG = 0x1D,
+    G356_CMD_READ_DEVICE_INFO = 0x1F,
+    G356_CMD_SET_GYRO_BIAS_COMP = 0x28,
+    G356_CMD_SET_ATTITUDE_ALGORITHM = 0x46,
+    G356_CMD_READ_TIME_CAPABILITY = 0x48,
+    G356_CMD_TIME_EXCHANGE = 0x49,
 } G356_Command_t;
 
 typedef enum {
@@ -96,6 +80,9 @@ typedef enum {
     G356_TELEMETRY_COMMON_48 = 2,
     G356_TELEMETRY_QUAT_ONLY_22 = 3,
     G356_TELEMETRY_CUSTOM = 4,
+    G356_TELEMETRY_COMMON_TIME_68 = 5,
+    G356_TELEMETRY_FULL_TIME_92 = 6,
+    G356_TELEMETRY_QUAT_TIME_42 = 7,
 } G356_TelemetryFormat_t;
 
 typedef enum {
@@ -148,7 +135,11 @@ void G356_SetExpectedTelemetryFields(G356_Handle_t *dev, uint8_t field_mask);
 G356_Result_t G356_Update(G356_Handle_t *dev);
 G356_Result_t G356_FeedByte(G356_Handle_t *dev, uint8_t byte);
 
+/* Legacy API requires a complete accessible frame. Prefer Sized for external buffers. */
 bool G356_ValidateFrame(const uint8_t *frame);
+bool G356_ValidateFrameSized(const uint8_t *frame, uint16_t size);
+/* Returns packet size, or 0 on invalid input/insufficient capacity. */
+uint16_t G356_BuildVariableCommand(uint8_t cmd, const uint8_t *payload, uint8_t len, uint8_t *out, uint16_t capacity);
 uint8_t G356_GetFrameSize(uint8_t type, uint8_t length);
 uint8_t G356_GetFieldMask(uint8_t type, uint8_t length);
 void G356_ParseFrame(const uint8_t *frame, G356_Data_t *data);

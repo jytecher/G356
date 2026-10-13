@@ -15,7 +15,7 @@ G356 是 JYTech 自主研发的六轴 AHRS 陀螺仪模块，内部集成三轴�
 
 本工程是针对 **G356 六轴姿态传感器模块** 的 UART 通信示例代码，运行在 **STM32F103C8T6 最小系统板** 上，使用 **STM32F10x_StdPeriph_Lib V3.5.0 标准库**（不是 HAL 库）。本工程通过 USART2 接口持续接收 G356 模块主动发送的姿态及惯性传感器遥测数据，并通过另一路串口 (USART1) 将解析后的数据以 115200 波特率打印输出，便于用户查看和二次开发。
 
-可直接复用到你自己项目里的驱动代码是 `HARDWARE/G356/g356_driver.h` / `g356_driver.c`（见第 4 节），不需要连带这个 demo 的主循环一起拷贝。
+可直接复用到你自己项目里的驱动代码是 `HARDWARE/G356/g356_driver.h` / `g356_driver.c` / `g356_wire.h`（见第 4 节），不需要连带这个 demo 的主循环一起拷贝。
 
 本工程原本是一个完全空的 Keil 工程（连库文件都没拷进去），现已 vendor 了官方 `STM32F10x_StdPeriph_Lib_V3.5.0`（`Libraries/STM32F10x_StdPeriph_Driver` + `Libraries/CMSIS`）、写好了 `USER`/`SYSTEM`/`HARDWARE` 各层代码，并在 `Standard.uvprojx` 里手工组装好了文件列表和宏定义/Include 路径。已用 Keil `UV4.exe -b` 离线编译验证通过（0 Error, 0 Warning）。
 
@@ -80,7 +80,7 @@ G356 模块向外发送的数据为默认 **48 字节** 常用扩展帧；下表
 
 ## 4. 代码结构
 
-* **`HARDWARE/G356/g356_driver.h` / `g356_driver.c`** —— 可直接整体拷贝复用的 G356 驱动模块，**不依赖任何 STM32/StdPeriph 接口**，纯字节流处理（用的是 `<stdint.h>`/`<stdbool.h>` 标准类型，不是 StdPeriph 的 `u8`/`u16`），可移植到任意 MCU，和 HAL 版本完全是同一份代码：
+* **`HARDWARE/G356/g356_driver.h` / `g356_driver.c` / `g356_wire.h`** —— 可直接整体拷贝复用的 G356 驱动模块，**不依赖任何 STM32/StdPeriph 接口**，纯字节流处理（用的是 `<stdint.h>`/`<stdbool.h>` 标准类型，不是 StdPeriph 的 `u8`/`u16`），可移植到任意 MCU，和 HAL 版本完全是同一份代码：
     1. **帧解析状态机** (`G356_FeedByte`)：UART 是连续字节流，没有片选信号天然分帧，所以驱动内部维护一个小状态机——逐字节喂给它，它自己搜索 `0xAA 0x55` 帧头（只在空闲态识别，避免被 payload 中偶然出现的同样字节误同步）、根据 Type/Length 收集剩余字节、校验类型/长度/校验和/帧尾。返回 `G356_FRAME_PENDING`（还没收完）/`G356_FRAME_VALID`（一帧校验通过）/`G356_FRAME_INVALID`（收齐当前帧但校验失败，已自动复位重新搜索帧头）。
     2. **数据安全解析** (`G356_ParseData`)：用 `memcpy` 安全提取 `float` 数据；换算用乘以倒数代替浮点除法。
 * **`SYSTEM/usart/usart.c`** —— `uart1_init()`/`uart1_send_byte()`（调试口）+ `uart2_init()`/`uart2_recv_byte()`（G356 链路，阻塞接收）。
@@ -108,3 +108,18 @@ G356 模块向外发送的数据为默认 **48 字节** 常用扩展帧；下表
     ANG[R:  0.13, P: -2.33, Y: 120.45] deg | ACC[ 0.005, -0.042,  1.001] g | GYR[   0.0,   0.0,   0.0] dps | Temp: 28.5 C
     ```
 
+
+
+## 2026-10-13 发布更新
+
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+
+- 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
+- 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。
+- 模块支持 SPI 应用层配置与查询；各 MCU 工程保留遥测接收演示，双向命令参考 SDK 的 `g356_spi.h` 与 `SPI_Command/spi_app_client.py`。Bootloader 升级仍走 UART。
+- 最新解析与数据结构采用 `g356_wire.h`，复制平台驱动时须一起复制；缓冲区使用 `G356_MAX_FRAME_SIZE`（92），普通字段检查 `valid_fields`，时间字段检查 `has_sample_time`。
+- 时间格式由上位机“基础配置 → 遥测帧格式”选择；没有独立模式开关。仅含四元数时 Euler/Accel 等字段不存在，不能继续把它们当有效数据。
+- 新固件使用单发；旧固件双发仅用于兼容，动作可能执行两次。上位机按设备能力选择单发或双发。
+- SPI 新命令首次联调从 100kHz 开始，CS 高电平至少 100µs、CS 拉低后至少 100µs；时间应答读取留至少 1ms。工程原有 1.3125/2MHz 是参考配置，须在客户板上验证。CS 高电平时停止 SCLK。
+
+完整线协议与时间交换：[G356 公开通信协议](../../../PROTOCOL.md)。移植入口：[G356 SDK](../../../G356_SDK/README.md)。

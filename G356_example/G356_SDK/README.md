@@ -1,6 +1,6 @@
 # G356 SDK
 
-这是推荐给客户优先使用的“无脑移植版”G356 驱动。客户不需要先读完所有示例工程，只要把本目录复制进自己的工程，然后补上少量底层 UART/SPI 函数即可。
+这是推荐优先使用的跨平台 G356 驱动。客户不需要先读完所有示例工程，只要把本目录复制进自己的工程，然后补上少量底层 UART/SPI 函数即可。
 
 ## 最快用法
 
@@ -100,7 +100,7 @@ G356_SendCommandRepeated(G356_CMD_SET_TELEMETRY_FIELDS,
 G356_SendCommandRepeated(G356_CMD_RECOVER_115200, 0);
 ```
 
-`G356_SendCommandRepeated()` 默认发送两次，中间间隔 60ms，用来兼容部分 USB 转串口在空闲后第一包容易丢的问题。
+`G356_SendCommandRepeated()` 默认发送一次。旧固件 UART RX FIFO 可能滞留奇数字节尾部；仅兼容旧设备时将重复次数改为 2，间隔 60ms。动作命令可能执行两次，不能盲目重发。
 
 ## 数据字段
 
@@ -124,3 +124,47 @@ SDK 会自动处理兼容56字节帧的历史 Roll/Pitch 槽位，`data.roll` �
 - SPI 模式必须一次 CS 周期内连续读满当前格式的完整帧，读完后再释放 CS。不要分段读取同一帧。
 - SPI 使用 Mode 0（CPOL=0、CPHA=0）、8 位、MSB first；首次联调请从 2MHz 或更低时钟开始。
 - 客户工程里只保留一份 `G356_SDK` 核心代码，不要从多个平台示例里混拷不同版本的 `g356_driver.c/.h`。
+
+
+## 2026-10-13 发布更新
+
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+
+- 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
+- 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。
+- 模块支持 SPI 应用层配置与查询；各 MCU 工程保留遥测接收演示，双向命令参考 SDK 的 `g356_spi.h` 与 `SPI_Command/spi_app_client.py`。Bootloader 升级仍走 UART。
+- 最新解析与数据结构采用 `g356_wire.h`，复制平台驱动时须一起复制；缓冲区使用 `G356_MAX_FRAME_SIZE`（92），普通字段检查 `valid_fields`，时间字段检查 `has_sample_time`。
+- 时间格式由上位机“基础配置 → 遥测帧格式”选择；没有独立模式开关。仅含四元数时 Euler/Accel 等字段不存在，不能继续把它们当有效数据。
+- 新固件使用单发；旧固件双发仅用于兼容，动作可能执行两次。上位机按设备能力选择单发或双发。
+- SPI 新命令首次联调从 100kHz 开始，CS 高电平至少 100µs、CS 拉低后至少 100µs；时间应答读取留至少 1ms。工程原有 1.3125/2MHz 是参考配置，须在客户板上验证。CS 高电平时停止 SCLK。
+
+完整线协议与时间交换：[G356 公开通信协议](../PROTOCOL.md)。移植入口：[G356 SDK](./README.md)。
+
+## 采样时间与 SPI 双向命令
+
+UART 自动识别时间帧 v2；SPI 选择格式后调用 `G356_SetExpectedTelemetryFormat(&g356, G356_TELEMETRY_COMMON_TIME_68)`、`G356_TELEMETRY_FULL_TIME_92` 或 `G356_TELEMETRY_QUAT_TIME_42`。普通格式与自定义字段接口继续可用。
+
+`data.has_sample_time` 为真时，`sample_time_us` 是 uint64 微秒，`sample_sequence` 和 `time_epoch` 是 uint32；`sample_flags` 的 bit1 表示不连续。时间不代表绝对 UTC，需定期 `0x49` 交换建立主控映射。接收器不会自动插值或建立时间映射，业务端须处理重连、基准变化和采样缺失。
+
+有长度的外部缓冲区优先使用 `G356_ValidateFrameSized(frame,size)`，旧无长度 API 要求调用方先收满完整帧。`G356_GetFieldMask(type,length)` 仅适用于普通帧；时间帧的掩码在偏移 22，解析后读取 `data.valid_fields`。
+
+可选头文件 `g356_spi.h` 提供 `G356_SPIClient` 和 `G356_SPIExchange()`，使用 `transfer(context,tx,rx,len)` 完成一次完整 CS 事务、`delay(context,ms)` 实现轮询间隔。无需新增 .c 文件到工程。每个句柄仅允许一个未完成命令，SPI 回调需支持最大 256 字节事务。
+
+```c
+#include "g356.h"
+#include "g356_spi.h"
+
+G356_SPIClient spi = {context, board_spi_transfer, board_delay, 0};
+uint8_t response[240], command[7];
+uint16_t response_size;
+/* op=0 HELLO，无配置副作用；核对 response 为 G356 + 01 00。 */
+int result = G356_SPIExchange(&spi, 0, 0, 0, response, sizeof(response), &response_size);
+if (result == 0 && response_size == 6 && memcmp(response, "G356\x01\x00", 6) == 0) {
+    G356_BuildFixedCommand(G356_CMD_READ_CONFIG, 0, command);
+    result = G356_SPIExchange(&spi, 1, command, sizeof(command), response, sizeof(response), &response_size);
+}
+```
+
+返回 0 表示命令被接受或查询已生成；配置后仍应回读实际参数，校准完成须另查状态。−4 表示设备可能重启、去重缓存丢失，应确认状态后恢复；超时或重启时不要盲目重复校准/复位。变长命令通过 `G356_BuildVariableCommand()` 构造后封入相同 SPI 接口。
+
+SPI 长度设置与 UART 发送是独立行为：`G356_SetExpectedTelemetryFormat()` 只配置接收器，不下发模块配置。`G356_SendCommand()` 仍通过 UART 发送；SPI 配置必须调用 `G356_SPIExchange()`。

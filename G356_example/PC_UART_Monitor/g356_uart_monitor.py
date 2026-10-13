@@ -46,6 +46,11 @@ TEMP_LSB_PER_DEGC = 100.0
 
 @dataclass
 class G356Data:
+    has_sample_time: bool
+    sample_flags: int
+    time_epoch: int
+    sample_sequence: int
+    sample_time_us: int
     valid_fields: int
     accel: tuple[float, float, float] | None
     gyro: tuple[float, float, float] | None
@@ -57,6 +62,8 @@ class G356Data:
 
 
 def field_mask_and_size(data_type: int, length: int) -> tuple[int, int]:
+    if data_type == 8:
+        return (0, length + 2) if 26 <= length <= 90 else (0, 0)
     fixed_masks = {
         (TYPE_TELEMETRY, LENGTH_TELEMETRY): 0x3F,
         (TYPE_QUATERNION, LENGTH_QUATERNION): 0x7F,
@@ -118,13 +125,32 @@ def validate_frame(frame: bytes) -> bool:
         return False
     if frame[-1] != TAIL:
         return False
+    if frame[2] == 8:
+        mask = frame[22]
+        if frame[4] != 2 or not frame[5] & 1 or not mask or mask & 0x80:
+            return False
+        if len(frame) != 26 + sum(n for bit,n in enumerate(FIELD_SIZES) if mask & (1 << bit)):
+            return False
+        return crc16(frame[2:-3]) == struct.unpack_from("<H", frame, len(frame)-3)[0]
     checksum = sum(frame[2:-2]) & 0xFF
     return checksum == frame[-2]
 
 
+def crc16(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x1021 if crc & 0x8000 else 0)) & 0xFFFF
+    return crc
+
+
 def parse_frame(frame: bytes) -> G356Data:
+    if not validate_frame(frame):
+        raise ValueError("Invalid telemetry frame")
     mask, _ = field_mask_and_size(frame[2], frame[3])
-    offset = 4
+    offset = 23 if frame[2] == 8 else 4
+    if frame[2] == 8: mask = frame[22]
     accel = gyro = euler = raw_accel = raw_gyro = quaternion = None
     temp = None
     if mask & FIELD_ACCEL:
@@ -149,6 +175,11 @@ def parse_frame(frame: bytes) -> G356Data:
         quaternion = struct.unpack_from("<ffff", frame, offset)
 
     return G356Data(
+        has_sample_time=frame[2] == 8,
+        sample_flags=frame[5] if frame[2] == 8 else 0,
+        time_epoch=struct.unpack_from("<I",frame,6)[0] if frame[2] == 8 else 0,
+        sample_sequence=struct.unpack_from("<I",frame,10)[0] if frame[2] == 8 else 0,
+        sample_time_us=struct.unpack_from("<Q",frame,14)[0] if frame[2] == 8 else 0,
         valid_fields=mask,
         accel=accel,
         gyro=gyro,
@@ -217,6 +248,7 @@ def monitor(port: str, baud: int, print_every: int) -> None:
                 quaternion_text = "q=--" if data.quaternion is None else "q=[{:.5f},{:.5f},{:.5f},{:.5f}]".format(*data.quaternion)
                 print(
                     f"{euler_text} {accel_text} {gyro_text} {temp_text} {quaternion_text} "
+                    f"sample_us={data.sample_time_us if data.has_sample_time else '--'} epoch={data.time_epoch} seq={data.sample_sequence} "
                     f"valid={valid_count} invalid={invalid_count} fps={fps:5.1f}"
                 )
 

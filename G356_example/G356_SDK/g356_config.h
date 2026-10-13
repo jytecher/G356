@@ -16,8 +16,8 @@
 /* Enable helpers for 7-byte downlink commands such as calibration/reset. */
 #define G356_ENABLE_DOWNLINK          1
 
-/* Host-side workaround: send the same command twice with a short gap. */
-#define G356_COMMAND_REPEAT_COUNT     2
+/* Legacy firmware compatibility only; current firmware uses single-send. */
+#define G356_COMMAND_REPEAT_COUNT     1
 #define G356_COMMAND_REPEAT_DELAY_MS  60
 
 /* UART byte-stream parser behavior. */

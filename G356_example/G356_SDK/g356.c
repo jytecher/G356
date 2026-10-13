@@ -4,18 +4,6 @@
 
 #include "g356_port.h"
 
-static int16_t g356_parse_i16(const uint8_t *buf)
-{
-    return (int16_t)((uint16_t)buf[0] | ((uint16_t)buf[1] << 8));
-}
-
-static float g356_parse_float(const uint8_t *buf)
-{
-    float value;
-    memcpy(&value, buf, sizeof(value));
-    return value;
-}
-
 void G356_Init(G356_Handle_t *dev)
 {
     if (dev == 0) {
@@ -30,6 +18,9 @@ void G356_SetExpectedTelemetryFormat(G356_Handle_t *dev, G356_TelemetryFormat_t 
 {
     if (dev == 0) return;
     switch (format) {
+        case G356_TELEMETRY_COMMON_TIME_68: dev->expected_frame_size = 68u; break;
+        case G356_TELEMETRY_FULL_TIME_92: dev->expected_frame_size = 92u; break;
+        case G356_TELEMETRY_QUAT_TIME_42: dev->expected_frame_size = 42u; break;
         case G356_TELEMETRY_QUATERNION_72: dev->expected_frame_size = G356_QUATERNION_FRAME_SIZE; break;
         case G356_TELEMETRY_COMMON_48: dev->expected_frame_size = G356_COMMON_FRAME_SIZE; break;
         case G356_TELEMETRY_QUAT_ONLY_22: dev->expected_frame_size = G356_QUAT_ONLY_FRAME_SIZE; break;
@@ -52,106 +43,22 @@ void G356_SetExpectedTelemetryFields(G356_Handle_t *dev, uint8_t field_mask)
 
 uint8_t G356_GetFieldMask(uint8_t type, uint8_t length)
 {
-    if (type == G356_FRAME_TYPE_TELEMETRY && length == G356_FRAME_LENGTH) return 0x3Fu;
-    if (type == G356_FRAME_TYPE_QUATERNION && length == G356_QUATERNION_FRAME_LENGTH) return 0x7Fu;
-    if (type == G356_FRAME_TYPE_COMMON && length == G356_COMMON_FRAME_LENGTH) return 0x4Fu;
-    if (type == G356_FRAME_TYPE_QUAT_ONLY && length == G356_QUAT_ONLY_FRAME_LENGTH) return 0x40u;
-    if ((type & 0x80u) != 0u) return type & G356_FIELD_ALL;
-    return 0u;
+    return G356_WireMask(type, length);
 }
 
 uint8_t G356_GetFrameSize(uint8_t type, uint8_t length)
 {
-    uint8_t i;
-    uint8_t size = 6u;
-    uint8_t mask = G356_GetFieldMask(type, length);
-    static const uint8_t field_sizes[7] = {6u, 6u, 12u, 2u, 12u, 12u, 16u};
-    if (mask == 0u) return 0u;
-    for (i = 0; i < 7u; i++) {
-        if ((mask & (1u << i)) != 0u) size = (uint8_t)(size + field_sizes[i]);
-    }
-    return (length == (uint8_t)(size - 2u)) ? size : 0u;
+    return G356_WireSize(type, length);
 }
 
 bool G356_ValidateFrame(const uint8_t *frame)
 {
-    uint8_t checksum = 0;
-    uint8_t frame_size;
-    uint16_t i;
-
-    if (frame == 0) {
-        return false;
-    }
-    if (frame[0] != G356_FRAME_HEADER0 || frame[1] != G356_FRAME_HEADER1) {
-        return false;
-    }
-    frame_size = G356_GetFrameSize(frame[2], frame[3]);
-    if (frame_size == 0u) return false;
-    if (frame[frame_size - 1u] != G356_FRAME_TAIL) {
-        return false;
-    }
-
-    for (i = 2u; i <= (frame_size - 3u); i++) {
-        checksum = (uint8_t)(checksum + frame[i]);
-    }
-
-    return checksum == frame[frame_size - 2u];
+    return frame && G356_WireValidate(frame, G356_WireSize(frame[2], frame[3]));
 }
 
 void G356_ParseFrame(const uint8_t *frame, G356_Data_t *data)
 {
-    uint8_t mask;
-    uint8_t offset = 4u;
-    if (frame == 0 || data == 0) {
-        return;
-    }
-
-    mask = G356_GetFieldMask(frame[2], frame[3]);
-    memset(data, 0, sizeof(*data));
-    data->valid_fields = mask;
-    if ((mask & G356_FIELD_ACCEL) != 0u) {
-        data->accel_x = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_ACCEL_LSB_PER_G); offset += 2u;
-        data->accel_y = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_ACCEL_LSB_PER_G); offset += 2u;
-        data->accel_z = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_ACCEL_LSB_PER_G); offset += 2u;
-    }
-    if ((mask & G356_FIELD_GYRO) != 0u) {
-        data->gyro_x = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_GYRO_LSB_PER_DPS); offset += 2u;
-        data->gyro_y = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_GYRO_LSB_PER_DPS); offset += 2u;
-        data->gyro_z = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_GYRO_LSB_PER_DPS); offset += 2u;
-    }
-    if ((mask & G356_FIELD_EULER) != 0u) {
-        float first_angle = g356_parse_float(&frame[offset]); offset += 4u;
-        float second_angle = g356_parse_float(&frame[offset]); offset += 4u;
-        if (frame[2] == G356_FRAME_TYPE_TELEMETRY) {
-            /* Remap the byte-compatible historical slots to physical axes. */
-            data->roll = second_angle;
-            data->pitch = first_angle;
-        } else {
-            data->roll = first_angle;
-            data->pitch = second_angle;
-        }
-        data->yaw = g356_parse_float(&frame[offset]); offset += 4u;
-    }
-    if ((mask & G356_FIELD_TEMP) != 0u) {
-        data->temp = (float)g356_parse_i16(&frame[offset]) * (1.0f / G356_TEMP_LSB_PER_DEGC); offset += 2u;
-    }
-    if ((mask & G356_FIELD_RAW_ACCEL) != 0u) {
-        data->raw_accel_x = g356_parse_float(&frame[offset]); offset += 4u;
-        data->raw_accel_y = g356_parse_float(&frame[offset]); offset += 4u;
-        data->raw_accel_z = g356_parse_float(&frame[offset]); offset += 4u;
-    }
-    if ((mask & G356_FIELD_RAW_GYRO) != 0u) {
-        data->raw_gyro_x = g356_parse_float(&frame[offset]); offset += 4u;
-        data->raw_gyro_y = g356_parse_float(&frame[offset]); offset += 4u;
-        data->raw_gyro_z = g356_parse_float(&frame[offset]); offset += 4u;
-    }
-    data->has_quaternion = (mask & G356_FIELD_QUATERNION) != 0u;
-    if (data->has_quaternion) {
-        data->quat_w = g356_parse_float(&frame[offset]); offset += 4u;
-        data->quat_x = g356_parse_float(&frame[offset]); offset += 4u;
-        data->quat_y = g356_parse_float(&frame[offset]); offset += 4u;
-        data->quat_z = g356_parse_float(&frame[offset]);
-    }
+    if (data && G356_ValidateFrame(frame)) G356_WireParse(frame, data);
 }
 
 G356_Result_t G356_FeedByte(G356_Handle_t *dev, uint8_t byte)
@@ -218,6 +125,7 @@ G356_Result_t G356_FeedByte(G356_Handle_t *dev, uint8_t byte)
 
 G356_Result_t G356_Update(G356_Handle_t *dev)
 {
+    if (!dev) return G356_RESULT_PORT_ERROR;
 #if G356_USE_UART
     uint16_t count;
     uint8_t byte;
@@ -247,7 +155,7 @@ G356_Result_t G356_Update(G356_Handle_t *dev)
     if (G356_PortSpiReadFrame(dev->frame, dev->expected_frame_size) < 0) {
         return G356_RESULT_PORT_ERROR;
     }
-    if (G356_ValidateFrame(dev->frame)) {
+    if (G356_WireValidate(dev->frame, dev->expected_frame_size)) {
         G356_ParseFrame(dev->frame, &dev->data);
         dev->valid_count++;
         return G356_RESULT_OK;
@@ -331,3 +239,16 @@ G356_Result_t G356_SendCommandRepeated(uint8_t cmd, uint8_t param)
     return G356_RESULT_OK;
 }
 #endif
+
+bool G356_ValidateFrameSized(const uint8_t *frame, uint16_t size) {
+    return G356_WireValidate(frame, size);
+}
+uint16_t G356_BuildVariableCommand(uint8_t cmd, const uint8_t *payload, uint8_t len, uint8_t *out, uint16_t capacity) {
+    uint16_t crc;
+    if (!out || len > 32u || (len && !payload) || capacity < (uint16_t)(len + 7u)) return 0;
+    out[0]=0xaa; out[1]=0xae; out[2]=cmd; out[3]=len;
+    if (len) memcpy(out+4,payload,len);
+    crc=G356_WireCRC(out+2,(uint16_t)(len+2u));
+    out[4+len]=(uint8_t)crc; out[5+len]=(uint8_t)(crc>>8); out[6+len]=0x5a;
+    return (uint16_t)(len+7u);
+}

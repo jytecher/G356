@@ -124,7 +124,7 @@ G356 UART 数据是连续输出流。实时控制项目中不要依赖低频主�
 
 ## 6. 旧版 g356_driver.c/.h 移植方式
 
-各平台目录里保留了旧版 `g356_driver.c/.h`，已有项目可以继续使用。新项目建议优先用 `G356_SDK/`。
+各平台目录里的 `g356_driver.c/.h` 已同步更新；复制时须包含 `g356_wire.h`，已有项目可以继续使用。新项目建议优先用 `G356_SDK/`。
 
 旧版 UART 移植最小流程：
 
@@ -153,7 +153,7 @@ if (G356_ReadFrame(frame, &frame_size)) {
 }
 ```
 
-各平台示例已支持默认48字节常用扩展帧；SPI 的 `G356_ReadFrame()` 根据 Type/Length 读取48/56/72字节帧，`G356_ReadPacket()` 仍用于固定56字节旧帧。新项目若要使用22字节预设或任意数据组组合，请使用 `G356_SDK/`：UART根据Type/Length自动识别，SPI通过 `G356_SetExpectedTelemetryFormat()` 或 `G356_SetExpectedTelemetryFields()` 设置当前事务长度。四元数位于 `data.quat_w/x/y/z`，`valid_fields` 表示本帧实际包含的数据组。未存储格式标记的旧设备升级后继续输出56字节；恢复出厂回到48字节；`0x19` 或 RX 拉低约3秒仍回到56字节兼容模式。
+各平台示例已支持默认48字节常用扩展帧；SPI 的 `G356_ReadFrame()` 根据 Type/Length 读取普通预设、自定义及 42/68/92 字节时间帧，`G356_ReadPacket()` 仍用于固定56字节旧帧。各平台驱动也支持22字节预设和自定义字段；新项目优先使用 `G356_SDK/`：UART根据Type/Length自动识别，SPI通过 `G356_SetExpectedTelemetryFormat()` 或 `G356_SetExpectedTelemetryFields()` 设置当前事务长度。四元数位于 `data.quat_w/x/y/z`，`valid_fields` 表示本帧实际包含的数据组。未存储格式标记的旧设备升级后继续输出56字节；恢复出厂回到48字节；`0x19` 或 RX 拉低约3秒仍回到56字节兼容模式。
 
 注意：旧版 `G356_ReadPacket()` 里的 SPI 外设名、CS GPIO 名来自示例工程的 SysConfig/Cube 配置，换到自己的板子时需要改成自己的外设句柄和片选引脚。
 
@@ -181,3 +181,18 @@ if (G356_ReadFrame(frame, &frame_size)) {
 - CCS 工程优先检查 SDK、SysConfig 和 compiler 版本。
 - Keil 工程优先检查芯片包和 include path。
 - 自己项目里移植时，优先只集成 `G356_SDK/`，把演示工程里的打印函数和板级初始化留在原工程里。
+
+
+## 2026-10-13 发布更新
+
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+
+- 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
+- 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。
+- 模块支持 SPI 应用层配置与查询；各 MCU 工程保留遥测接收演示，双向命令参考 SDK 的 `g356_spi.h` 与 `SPI_Command/spi_app_client.py`。Bootloader 升级仍走 UART。
+- 最新解析与数据结构采用 `g356_wire.h`，复制平台驱动时须一起复制；缓冲区使用 `G356_MAX_FRAME_SIZE`（92），普通字段检查 `valid_fields`，时间字段检查 `has_sample_time`。
+- 时间格式由上位机“基础配置 → 遥测帧格式”选择；没有独立模式开关。仅含四元数时 Euler/Accel 等字段不存在，不能继续把它们当有效数据。
+- 新固件使用单发；旧固件双发仅用于兼容，动作可能执行两次。上位机按设备能力选择单发或双发。
+- SPI 新命令首次联调从 100kHz 开始，CS 高电平至少 100µs、CS 拉低后至少 100µs；时间应答读取留至少 1ms。工程原有 1.3125/2MHz 是参考配置，须在客户板上验证。CS 高电平时停止 SCLK。
+
+完整线协议与时间交换：[G356 公开通信协议](PROTOCOL.md)。移植入口：[G356 SDK](G356_SDK/README.md)。

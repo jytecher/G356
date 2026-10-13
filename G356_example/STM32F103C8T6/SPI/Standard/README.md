@@ -15,7 +15,7 @@ G356 是 JYTech 自主研发的六轴 AHRS 陀螺仪模块，内部集成三轴�
 
 本工程是针对 **G356 六轴姿态传感器模块** 的 SPI 通信示例代码，运行在 **STM32F103C8T6 最小系统板** 上，使用 **STM32F10x_StdPeriph_Lib V3.5.0 标准库**（不是 HAL 库）。本工程作为 **SPI 主机 (Controller)** 运行，通过 SPI2 接口读取作为 **SPI 从机 (Peripheral)** 的 G356 模块的姿态及惯性传感器数据，并通过另一路串口 (USART1) 将解析后的数据以 115200 波特率打印输出，便于用户查看和二次开发。
 
-可直接复用到你自己项目里的驱动代码是 `HARDWARE/G356/g356_driver.h` / `g356_driver.c`（依赖同目录下的 `HARDWARE/SPI/spi.h`/`spi.c`，见第 4 节），不需要连带这个 demo 的主循环一起拷贝。
+可直接复用到你自己项目里的驱动代码是 `HARDWARE/G356/g356_driver.h` / `g356_driver.c` / `g356_wire.h`（依赖同目录下的 `HARDWARE/SPI/spi.h`/`spi.c`，见第 4 节），不需要连带这个 demo 的主循环一起拷贝。
 
 本工程原本是一个完全空的 Keil 工程（连库文件都没拷进去），现已 vendor 了官方 `STM32F10x_StdPeriph_Lib_V3.5.0`（`Libraries/STM32F10x_StdPeriph_Driver` + `Libraries/CMSIS`）、写好了 `USER`/`SYSTEM`/`HARDWARE` 各层代码，并在 `Standard.uvprojx` 里手工组装好了文件列表和宏定义/Include 路径。已用 Keil `UV4.exe -b` 离线编译验证通过（0 Error, 0 Warning）。
 
@@ -31,7 +31,7 @@ G356 是 JYTech 自主研发的六轴 AHRS 陀螺仪模块，内部集成三轴�
 | **GND** | **GND** | 电源地 | 必须共地 |
 | **CS (片选)** | **PA2** | SPI 片选信号 (GPIO 软件输出) | 主机拉低启动通信，拉高结束；NSS 软件管理，不占用硬件 NSS 引脚 |
 | **SCLK (时钟)** | **PB13 (SPI2_SCK)** | SPI 时钟信号 | 时钟频率 ~2MHz (APB1=32MHz/16) |
-| **MOSI (主机输出)** | **PB15 (SPI2_MOSI)** | SPI 主机输出从机输入 | 物理接线可悬空不接，G356 仅发送数据 |
+| **MOSI (主机输出)** | **PB15 (SPI2_MOSI)** | SPI 主机输出从机输入 | 物理接线可悬空不接，仅接收遥测时可不接；SPI 下行命令必须接 MOSI |
 | **MISO (主机输入)** | **PB14 (SPI2_MISO)** | SPI 主机输入从机输出 | 从机返回数据帧 |
 
 > 调试输出用板上 USART1 (TX=PA9 / RX=PA10)，外接 USB-TTL 模块，PC 端打开对应虚拟串口（115200, 8N1）即可看到解析后的数据，见第 5 节。
@@ -83,7 +83,7 @@ G356 模块向主机发送的数据为默认 **48 字节** 常用扩展帧；下
 
 ## 4. 代码结构
 
-* **`HARDWARE/G356/g356_driver.h` / `g356_driver.c`** —— 可直接整体拷贝复用的 G356 驱动模块：
+* **`HARDWARE/G356/g356_driver.h` / `g356_driver.c` / `g356_wire.h`** —— 可直接整体拷贝复用的 G356 驱动模块：
     1. **全双工逐字节突发读取** (`G356_ReadPacket`)：拉低片选 (PA2)，用 `SPI2_ReadWriteByte()` 连续读取当前格式的完整帧（CS 全程保持低电平，避免帧内字节被中途撕裂），读取完成后拉高片选，过滤不合法的帧头、帧尾、和校验。
     2. **数据安全解析** (`G356_ParseData`)：用 `memcpy` 安全提取 `float` 数据，避免 Cortex-M3 非对齐内存访问问题；换算用乘以倒数代替浮点除法。
     * 依赖 `HARDWARE/SPI/spi.h` 的 `SPI2_ReadWriteByte()` 和 `G356_CS_*` 宏，复用到自己项目时把这两个文件一起拷过去，按需调整里面的引脚/外设名字。
@@ -113,3 +113,18 @@ G356 模块向主机发送的数据为默认 **48 字节** 常用扩展帧；下
     ANG[R:  0.13, P: -2.33, Y: 120.45] deg | ACC[ 0.005, -0.042,  1.001] g | GYR[   0.0,   0.0,   0.0] dps | Temp: 28.5 C
     ```
 
+
+
+## 2026-10-13 发布更新
+
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+
+- 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
+- 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。
+- 模块支持 SPI 应用层配置与查询；各 MCU 工程保留遥测接收演示，双向命令参考 SDK 的 `g356_spi.h` 与 `SPI_Command/spi_app_client.py`。Bootloader 升级仍走 UART。
+- 最新解析与数据结构采用 `g356_wire.h`，复制平台驱动时须一起复制；缓冲区使用 `G356_MAX_FRAME_SIZE`（92），普通字段检查 `valid_fields`，时间字段检查 `has_sample_time`。
+- 时间格式由上位机“基础配置 → 遥测帧格式”选择；没有独立模式开关。仅含四元数时 Euler/Accel 等字段不存在，不能继续把它们当有效数据。
+- 新固件使用单发；旧固件双发仅用于兼容，动作可能执行两次。上位机按设备能力选择单发或双发。
+- SPI 新命令首次联调从 100kHz 开始，CS 高电平至少 100µs、CS 拉低后至少 100µs；时间应答读取留至少 1ms。工程原有 1.3125/2MHz 是参考配置，须在客户板上验证。CS 高电平时停止 SCLK。
+
+完整线协议与时间交换：[G356 公开通信协议](../../../PROTOCOL.md)。移植入口：[G356 SDK](../../../G356_SDK/README.md)。

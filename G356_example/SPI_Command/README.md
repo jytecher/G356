@@ -1,6 +1,6 @@
 # G356 SPI 双向命令示例
 
-官网：[jytecher.com](https://jytecher.com)。对应固件 1.3.3。
+官网：[www.jytecher.com](https://www.jytecher.com)。对应固件 1.3.3。
 
 本目录提供 Python 参考客户端；MCU C 接口见 `../G356_SDK/g356_spi.h`。无需串口即可查询配置、设备信息及设置参数，固件升级仍通过 UART。
 

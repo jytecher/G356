@@ -128,7 +128,7 @@ SDK 会自动处理兼容56字节帧的历史 Roll/Pitch 槽位，`data.roll` �
 
 ## 2026-10-13 发布更新
 
-对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.4**。官网：[jytecher.com](https://jytecher.com)。
+对应 G356 固件 **1.3.3** 与 JYTech AHRS Studio **1.6.19**（兼容 1.6.4 及以上）。官网：[www.jytecher.com](https://www.jytecher.com)。
 
 - 新设备默认 48 字节常用扩展帧，旧设备升级保留有效配置；恢复波特率后使用 56 字节兼容帧。
 - 接收器支持 22/48/56/72 字节预设、自定义字段和 42/68/92 字节采样时间帧。UART 按 Type/Length 识别；SPI 自动读取接口须在同一次 CS 内先读帧头、再读余下字节。

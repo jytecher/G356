@@ -1,150 +1,91 @@
-# G356 JYTech 6-Axis AHRS Gyroscope Module / JYTech G356 六轴 AHRS 陀螺仪模块
+# G356 6-Axis AHRS Gyroscope Module / Jytecher（原JYTech）G356 六轴 AHRS 陀螺仪模块
 
 [中文](#中文说明) | [English](#english)
 
 ## 中文说明
 
-## 技术支持与购买
+> **关于我们**：本项目由 **深圳市龙岗区矩誉科技工作室 — Jytecher（原JYTech）** 自主研发与维护，专注高精度 MEMS 陀螺仪与惯性导航（IMU / AHRS）模块研发。
+> - **官方网站**：[https://www.jytecher.com](https://www.jytecher.com)（最新产品手册、SDK 与上位机发布）
+> - **QQ 技术交流群**：`1047015163`（工程师在线答疑、群文件资料下载、电赛与项目交流）
+> - **官方淘宝购买**：淘宝搜索 **`JYTech`**
 
-如需获取产品资料、示例代码更新或使用支持：
-
-### QQ 技术交流群：1047015163
-
-如需购买 G356 模块，请在淘宝搜索 `JYTech`。
 ---
 
+## 产品简介
 
-G356 是 JYTech 自主研发的六轴 AHRS 陀螺仪模块，内部集成三轴陀螺仪、三轴加速度计和姿态解算固件，可通过 UART 或 SPI 输出加速度、角速度、姿态角、温度以及原始惯性数据。本仓库提供 G356 的用户示例代码、上位机安装包和通讯协议文档，方便用户快速评估模块并将驱动代码移植到自己的产品中。
+**G356** 是 **Jytecher（原JYTech）** 自主研发的高精度六轴 AHRS 姿态/陀螺仪模块，板载 TDK InvenSense ICM-45686 六轴惯性传感器与独立 MCU 姿态解算固件，可通过 **UART** 或 **SPI** 实时输出三轴加速度、三轴角速度、融合欧拉角（Roll / Pitch / Yaw）、片上温度以及原始惯性数据，并支持 SPI/UART 双向命令配置、多从机共享总线与时间同步。
 
-### 仓库内容
+本仓库同步提供 G356 最新用户手册、跨平台 C/Python SDK 与 MCU 示例工程、**JYTech AHRS Studio** 上位机安装包、通讯协议文档、固件包及立创 EDA 封装，方便开发者快速评估模块并将驱动移植到产品中。
 
-| 路径 | 内容 |
+## 仓库内容
+
+| 路径 | 说明 |
 | --- | --- |
-| `G356示例代码/` | MCU 端接收示例工程，演示如何通过 UART/SPI 读取并解析 G356 遥测帧。 |
-| `Tools/JYTechAhrsStudio_v1.2.0_Setup.exe` | JYTech AHRS Studio 上位机安装包。 |
-| `Tools/JYTech_AHRS_Studio_Communication Protocol_V1.0.pdf` | 上位机通讯协议文档。 |
-| `技术交流群1047015163.txt` | 技术交流群信息。 |
-| `产品购买：淘宝搜索【JYTech】.txt` | 购买入口提示。 |
+| [`JYTech_G356_六轴姿态模块用户手册_V1.4.pdf`](JYTech_G356_%E5%85%AD%E8%BD%B4%E5%A7%BF%E6%80%81%E6%A8%A1%E5%9D%97%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8C_V1.4.pdf) | **最新 V1.4 用户手册（推荐）**：补充多从机共享总线、片选时序、量程自描述帧及接收处理说明 |
+| [`G356_example/`](G356_example/) | 最新跨平台 C SDK（`G356_SDK`）、12 个 MCU 接收示例、SPI 双向命令客户端与 PC UART 监视工具 |
+| [`Tools/JYTechAhrsStudio_v1.6.19_Setup.exe`](Tools/JYTechAhrsStudio_v1.6.19_Setup.exe) | **最新 JYTech AHRS Studio v1.6.19 上位机安装包**（Windows） |
+| [`Tools/JYTech_AHRS_Studio_通讯协议_V1.2.pdf`](Tools/JYTech_AHRS_Studio_%E9%80%9A%E8%AE%AF%E5%8D%8F%E8%AE%AE_V1.2.pdf) | **最新 V1.2 上位机通讯协议文档** |
+| [`Firmware/`](Firmware/) | G356 OTA 升级固件包（含 `G356_FW_v1.3.3.jyfwe` 与 manifest） |
+| [`器件与封装/`](%E5%99%A8%E4%BB%B6%E4%B8%8E%E5%B0%81%E8%A3%85/) | 立创 EDA 器件库与封装导入说明 |
+| [`最新发布资料.md`](%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83%E8%B5%84%E6%96%99.md) | 全部历史与最新文件下载索引 |
 
-### 已提供的示例工程
+## 已提供的示例工程与 SDK（`G356_example/`）
 
-| MCU/平台 | 通讯方式 | 工程类型 |
+| 平台 / 组件 | 通讯方式 | 工程类型 / 说明 |
 | --- | --- | --- |
-| MSPM0G3507 | SPI / UART | TI CCS / DriverLib |
-| MSPM0G3519 | SPI / UART | TI CCS / DriverLib |
-| STM32F103C8T6 | SPI / UART | STM32 HAL、STM32 Standard Peripheral Library |
-| STM32F407VET6 | SPI / UART | STM32Cube HAL、STM32 Standard Peripheral Library / Keil MDK |
+| `G356_SDK/` | UART / SPI | 平台无关 C SDK，支持时间帧 v2（48/56/62/68/92 字节）、双向命令与自定义数据组 |
+| `MSPM0G3507` | SPI / UART | TI CCS / DriverLib |
+| `MSPM0G3519` | SPI / UART | TI CCS / DriverLib |
+| `STM32F103C8T6` | SPI / UART | STM32 HAL、STM32 Standard Peripheral Library（Keil MDK） |
+| `STM32F407VET6` | SPI / UART | STM32Cube HAL、STM32 Standard Peripheral Library（Keil MDK） |
+| `SPI_Command/` | SPI | C / Python SPI 双向请求应答协议、时间交换与多模块插值示例 |
+| `PC_UART_Monitor/` | UART | Python 实时串口监视器 |
 
-每个示例工程目录下都带有独立 `README.md`，包含接线方式、工程打开方式、数据帧结构和代码移植说明。建议优先阅读目标平台目录内的 README。
+每个子目录下均附带独立 `README.md`，包含引脚接线、工程导入与代码移植说明，建议优先查阅 [`G356_example/QUICK_START.md`](G356_example/QUICK_START.md) 与 [`G356_example/PROTOCOL.md`](G356_example/PROTOCOL.md)。
 
-### G356 遥测帧概要
+## 快速开始
 
-G356 默认输出固定 56 字节遥测帧：
+1. 先阅读最新用户手册 [`JYTech_G356_六轴姿态模块用户手册_V1.4.pdf`](JYTech_G356_%E5%85%AD%E8%BD%B4%E5%A7%BF%E6%80%81%E6%A8%A1%E5%9D%97%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8C_V1.4.pdf) 了解供电（`3.3 V ~ 12 V`，支持 `-20 V` 防反接，IO 逻辑 `3.3 V`）与引脚定义。
+2. Windows 评估用户直接安装 [`Tools/JYTechAhrsStudio_v1.6.19_Setup.exe`](Tools/JYTechAhrsStudio_v1.6.19_Setup.exe)，使用 **JYTech AHRS Studio** 实时查看姿态、波形、配置输出速率及录制 CSV。
+3. 嵌入式二次开发请进入 [`G356_example/`](G356_example/) 选择对应 MCU 工程或直接集成 `G356_SDK/`。
 
-- 帧头：`0xAA 0x55`
-- 类型：`0x02`
-- 长度：`0x36`
-- 加速度：`int16_t`，除以 `2048` 转换为 g
-- 角速度：`int16_t`，除以 `8.2` 转换为 dps，对应陀螺仪量程 ±4000 dps
-- 姿态角：Roll / Pitch / Yaw，`float`，单位 degree
-- 温度：`int16_t`，除以 `100` 转换为摄氏度
-- 原始浮点六轴数据：Raw Accel / Raw Gyro，用于标定和温度补偿分析
-- 校验：字节 2 到字节 53 累加和低 8 位
-- 帧尾：`0x5A`
+## 技术支持与商务合作
 
-完整字段定义请参考各示例工程 README 或 `Tools` 目录下的通讯协议文档。
-
-### 快速开始
-
-1. 根据自己的 MCU 平台进入 `G356示例代码/` 下对应目录。
-2. 阅读该目录内的 `README.md`，按接线表连接 G356 模块。
-3. 使用对应 IDE 打开工程，例如 TI CCS、Keil MDK 或 STM32CubeIDE/Keil 工程。
-4. 编译、下载到开发板。
-5. 打开串口调试工具或 JYTech AHRS Studio，查看实时姿态和惯性数据。
-
-### 上位机
-
-JYTech AHRS Studio 可用于实时显示 G356 姿态数据、查看原始数据、配置输出速率和设备参数。Windows 用户可直接运行 `Tools/JYTechAhrsStudio_v1.2.0_Setup.exe` 安装。
-
-### 注意事项
-
-- G356 支持 UART 和 SPI 输出；下行配置命令请以通讯协议文档说明为准。
-- SPI 读取时，主机需要在一次 CS 低电平周期内连续读完整 56 字节帧。
-- 所有多字节整数和浮点数均为小端序。
-- 不同示例工程的引脚定义不同，请以对应目录内 README 和源码为准。
-- 本仓库包含第三方 MCU 厂商库文件，相关版权和许可请以原厂文件为准。
+- **研发单位**：深圳市龙岗区矩誉科技工作室（Jytecher，原JYTech）
+- **官方网站**：[https://www.jytecher.com](https://www.jytecher.com)
+- **QQ 技术交流群**：`1047015163`
+- **淘宝官方店铺**：淘宝搜索 **`JYTech`**
+- **仓库镜像**：[GitHub](https://github.com/jytecher/G356) ｜ [Gitee](https://gitee.com/jytecher/g356)
 
 ---
 
 ## English
 
-## Support and Purchase
+### About Jytecher (formerly JYTech)
 
-For product documentation, example-code updates, or technical support:
+Developed and maintained by **Shenzhen Longgang Juyu Technology Studio — Jytecher (formerly JYTech)**, specializing in high-precision MEMS gyroscopes and inertial navigation (IMU / AHRS) modules.
 
-### Technical Support Group: 1047015163
+- **Official Website**: [https://www.jytecher.com](https://www.jytecher.com)
+- **QQ Technical Support Group**: `1047015163`
+- **Official Taobao Store**: Search **`JYTech`** on Taobao
 
-To purchase the G356 module, search `JYTech` on Taobao.
----
+### Overview
 
+**G356** is a 6-axis AHRS gyroscope module developed by **Jytecher (formerly JYTech)**. It integrates a TDK InvenSense ICM-45686 6-axis IMU and onboard attitude-fusion firmware, streaming acceleration, angular rate, Euler angles (Roll / Pitch / Yaw), temperature, and raw inertial data over **UART** or **SPI**, with bidirectional configuration commands and multi-slave bus support.
 
-G356 is a 6-axis AHRS gyroscope module developed by JYTech. It integrates a 3-axis gyroscope, a 3-axis accelerometer, and onboard attitude-fusion firmware. The module can stream acceleration, angular-rate, attitude angle, temperature, and raw inertial data through UART or SPI. This repository provides receiver examples, the JYTech AHRS Studio host tool, and protocol documentation to help users evaluate the module and port the driver code into their own products.
-
-### Repository Contents
+### Repository Highlights
 
 | Path | Description |
 | --- | --- |
-| `G356示例代码/` | MCU receiver examples showing how to read and parse G356 telemetry over UART/SPI. |
-| `Tools/JYTechAhrsStudio_v1.2.0_Setup.exe` | JYTech AHRS Studio installer for Windows. |
-| `Tools/JYTech_AHRS_Studio_Communication Protocol_V1.0.pdf` | Host communication protocol document. |
-| `技术交流群1047015163.txt` | Technical support group information. |
-| `产品购买：淘宝搜索【JYTech】.txt` | Purchase information. |
-
-### Example Projects
-
-| MCU / Platform | Interface | Project Type |
-| --- | --- | --- |
-| MSPM0G3507 | SPI / UART | TI CCS / DriverLib |
-| MSPM0G3519 | SPI / UART | TI CCS / DriverLib |
-| STM32F103C8T6 | SPI / UART | STM32 HAL and STM32 Standard Peripheral Library |
-| STM32F407VET6 | SPI / UART | STM32Cube HAL and STM32 Standard Peripheral Library / Keil MDK |
-
-Each example directory contains its own `README.md` with wiring, project setup, packet layout, and porting notes. Please read the README in the target platform directory first.
-
-### G356 Telemetry Frame Summary
-
-G356 outputs a fixed 56-byte telemetry frame by default:
-
-- Header: `0xAA 0x55`
-- Type: `0x02`
-- Length: `0x36`
-- Acceleration: `int16_t`, divided by `2048` to get g
-- Angular rate: `int16_t`, divided by `8.2` to get dps, matching the ±4000 dps gyro full-scale range
-- Attitude: Roll / Pitch / Yaw, `float`, in degrees
-- Temperature: `int16_t`, divided by `100` to get degrees Celsius
-- Raw floating-point 6-axis data: Raw Accel / Raw Gyro, for calibration and temperature-compensation analysis
-- Checksum: low 8 bits of the sum from byte 2 to byte 53
-- Tail: `0x5A`
-
-For the complete packet definition, see the README files in the example directories or the protocol document in `Tools`.
-
-### Quick Start
-
-1. Open the matching platform directory under `G356示例代码/`.
-2. Read the local `README.md` and wire the G356 module according to the pin table.
-3. Open the project with the corresponding IDE, such as TI CCS, Keil MDK, STM32CubeIDE, or another supported workflow.
-4. Build and flash the firmware to the development board.
-5. Use a serial terminal or JYTech AHRS Studio to view real-time attitude and inertial data.
-
-### Host Software
-
-JYTech AHRS Studio can display G356 attitude data in real time, monitor raw data, and configure output rate and device parameters. Windows users can install it with `Tools/JYTechAhrsStudio_v1.2.0_Setup.exe`.
+| [`JYTech_G356_六轴姿态模块用户手册_V1.4.pdf`](JYTech_G356_%E5%85%AD%E8%BD%B4%E5%A7%BF%E6%80%81%E6%A8%A1%E5%9D%97%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8C_V1.4.pdf) | Latest V1.4 User Manual (multi-slave SPI timing, self-describing range frames, protocol spec) |
+| [`G356_example/`](G356_example/) | Platform-independent C SDK (`G356_SDK`), 12 MCU receiver projects (STM32 / MSPM0), Python SPI/UART tools |
+| [`Tools/JYTechAhrsStudio_v1.6.19_Setup.exe`](Tools/JYTechAhrsStudio_v1.6.19_Setup.exe) | Latest **JYTech AHRS Studio v1.6.19** Windows installer |
+| [`Tools/JYTech_AHRS_Studio_通讯协议_V1.2.pdf`](Tools/JYTech_AHRS_Studio_%E9%80%9A%E8%AE%AF%E5%8D%8F%E8%AE%AE_V1.2.pdf) | Latest V1.2 host communication protocol specification |
+| [`Firmware/`](Firmware/) | G356 OTA firmware packages (`G356_FW_v1.3.3.jyfwe` + manifest) |
+| [`器件与封装/`](%E5%99%A8%E4%BB%B6%E4%B8%8E%E5%B0%81%E8%A3%85/) | EasyEDA / LCSC component symbol & footprint library |
 
 ### Notes
 
-- G356 supports UART and SPI telemetry output. Downlink configuration commands should follow the protocol document.
-- For SPI reads, the host must read the full 56-byte frame during one continuous CS-low transaction.
-- All multi-byte integers and floating-point fields are little-endian.
-- Pin assignments differ between examples. Always check the README and source code in the selected example directory.
-- This repository includes third-party MCU vendor library files. Their original copyright and license terms apply.
-
+- Supply input `VIN` supports `3.3 V ~ 12 V` (recommended `5 V`) with `-20 V` reverse-polarity protection; digital IO logic is `3.3 V` only.
+- All multi-byte integers and floating-point fields in the telemetry protocol are little-endian.
+- Third-party MCU vendor libraries included in example projects remain subject to their respective original licenses.

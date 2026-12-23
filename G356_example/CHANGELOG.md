@@ -1,6 +1,6 @@
 # G356 客户资料更新记录
 
-官网：[jytecher.com](https://jytecher.com)。
+官网：[www.jytecher.com](https://www.jytecher.com)。
 
 ## 2026-10-13
 
